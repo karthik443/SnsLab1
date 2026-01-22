@@ -110,6 +110,29 @@ class Client:
         self.state.evolution_step(c2s_ct, c2s_iv, payload, status_bytes)
         print(f"[*] Client {self.client_id} Key Ratchet Complete -> Round {self.state.round}")
 
+    def send_burst_data(self, value1, value2):
+        print(f"\n[!] Client {self.client_id} STARTING BURST (Reordering Test)...")
+        
+        # --- PACKET 1 ---
+        payload1 = str(value1).encode()
+        print(f"[*] Sending Packet 1 (Round {self.state.round})...")
+        c2s_ct1, c2s_iv1 = self._send_packet(Opcode.CLIENT_DATA, payload1)
+        
+        # CRITICAL: Manually ratchet keys without waiting for server response
+        # This simulates a "Pipelined" client
+        self.state.optimistic_evolution_step(c2s_ct1, c2s_iv1)
+        
+        # Slight delay to ensure Attacker processing
+        time.sleep(0.1) 
+        
+        # --- PACKET 2 ---
+        payload2 = str(value2).encode()
+        print(f"[*] Sending Packet 2 (Round {self.state.round})...")
+        c2s_ct2, c2s_iv2 = self._send_packet(Opcode.CLIENT_DATA, payload2)
+        
+        # Now we can try to read responses (which will likely fail or be out of order)
+        # But the Attack demonstration happens on the Server side logs.
+        print("[!] Burst complete. Check Server/Attacker logs.")
     def send_data(self, value):
         print(f"[*] Client {self.client_id} Sending DATA: {value} (Round {self.state.round})...")
         payload = str(value).encode()
@@ -132,19 +155,23 @@ class Client:
 if __name__ == "__main__":
     import sys
     cid = 1
-    if len(sys.argv) > 1:
+    burst_mode = "--burst" in sys.argv
+    cid = 1
+    if len(sys.argv) > 1 and sys.argv[1].isdigit():
         cid = int(sys.argv[1])
         
     client = Client(cid)
     try:
         client.connect()
         client.run_handshake()
-        
+        if burst_mode:
+            client.send_burst_data(100, 200)
+        else:
         # Send a few rounds of data
-        for i in range(5):
-            val = random.randint(1, 100)
-            client.send_data(val)
-            time.sleep(0.5) # Simulate delay
+            for i in range(5):
+                val = random.randint(1, 100)
+                client.send_data(val)
+                time.sleep(0.5) # Simulate delay
             
     except Exception as e:
         print(f"[-] Client Error: {e}")

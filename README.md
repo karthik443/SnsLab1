@@ -37,7 +37,15 @@ python3 server.py
 ### 2. Start the Attacker (Proxy)
 Start the proxy in one of the attack modes (see below).
 ```bash
-python3 attacks.py --mode [normal|replay|modify|desync]
+
+usage:
+        python3 attacks.py --mode normal
+        python3 attacks.py --mode replay
+        python3 attacks.py --mode modify
+        python3 attacks.py --mode desync --desync_type drop 
+        python3 attacks.py --mode desync --desync_type reorder 
+each type of argument for each type of attack. for descync we have two types so extra argument.
+
 # Listens on 9998
 ```
 
@@ -45,8 +53,16 @@ python3 attacks.py --mode [normal|replay|modify|desync]
 Connect the client to the proxy.
 ```bash
 python3 client.py [Client_ID]
+
+NOTE : IF running reorder attack , start client with : 
+python3 client.py --burst  ( to send burst traffic so client wont wait for ack of holded packet by attacker , so next numbered packet can be sent to server)
+
 # Connects to 9998
 ```
+
+# Assumptions 
+ 1. Predefined messages in client upto 6 rounds. 
+ 2. Set burst messaging without waiting for ack to simulate reordering
 
 ## Attack Scenarios
 
@@ -80,8 +96,12 @@ Buffers a packet and attempts to send packets out of order.
 **Behavior**: Buffers the Client's first Data packet (Round 1) and holds it, waiting for the next packet.
 ```bash
 python3 attacks.py --mode desync --desync_type reorder
+
+python3 client.py --burst
 ```
 
 ## Verification
 - **Success**: The Server logs `HMAC Validation Failed` or `Protocol Error` during attacks, or the Client/Server connection terminates gracefully upon detection.
 - **Protocol Robustness**: The State Machine ensures that any invalid state transition (like missing a round or receiving bad MAC) terminates the connection to prevent security breaches.
+
+

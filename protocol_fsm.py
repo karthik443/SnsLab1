@@ -61,7 +61,22 @@ class ProtocolState:
         self.c2s_mac_key = hash_sha256(self.master_key + b"C2S-MAC")
         self.s2c_mac_key = hash_sha256(self.master_key + b"S2C-MAC")
 
-
+    def optimistic_evolution_step(self, c2s_ciphertext: bytes, c2s_iv: bytes):
+        """
+        FORCE updates the Sending Keys (C2S) based on the client's own last message,
+        ignoring the Server's response requirements. 
+        Used ONLY for simulating attacks (burst sending).
+        """
+        # Update C2S Keys (Sender side)
+        self.c2s_enc_key = hash_sha256(self.c2s_enc_key + c2s_ciphertext)[:16]
+        self.c2s_mac_key = hash_sha256(self.c2s_mac_key + c2s_iv)
+        
+        # We also need to update S2C keys to keep state consistent, 
+        # even though we haven't received data. We can use dummy data 
+        # or just hope the server rejects us before we need to read a response.
+        # For the purpose of the attack (sending C2S), we technically don't need S2C keys yet.
+        
+        self.round += 1
         
     def evolution_step(self, c2s_ciphertext: bytes, c2s_iv: bytes, s2c_data: bytes, s2c_status_code: bytes):
         """
